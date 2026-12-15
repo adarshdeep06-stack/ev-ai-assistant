@@ -18,7 +18,6 @@ import html
 import json
 import math
 import os
-import random
 import re
 import secrets
 import time
@@ -64,10 +63,6 @@ CONFIG_FILE = BASE_DIR / ".ev_config.json"
 HISTORY_FILE = BASE_DIR / ".ev_history.enc"
 LEGACY_HISTORY_FILE = BASE_DIR / ".ev_history.json"
 
-GREETINGS = [
-    "How was your day boss, I wish it was full of happiness! Is it?",
-]
-
 SUBJECTS = [
     "Auto-detect",
     "Physics",
@@ -99,6 +94,17 @@ def get_india_now() -> datetime:
 def format_india_datetime(dt: datetime | None = None) -> str:
     now_ist = dt or get_india_now()
     return now_ist.strftime("%A, %d %B %Y, %I:%M:%S %p IST")
+
+
+def get_time_greeting(dt: datetime | None = None) -> str:
+    """Return Good morning, Good afternoon, or Good evening based on IST hour."""
+    now_ist = dt or get_india_now()
+    hour = now_ist.hour
+    if hour < 12:
+        return "Good morning!"
+    if hour < 17:
+        return "Good afternoon!"
+    return "Good evening!"
 
 
 SYSTEM_PROMPT_BASE = """You are EV, a deeply personal AI companion and a patient tutor for students in India.
@@ -177,14 +183,14 @@ AUTO_WISH_TEMPLATE = r"""
       u.volume = 1;
       if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-IN"; }
       synth.speak(u);
-    } catch (e) { /* ignore autoplay restriction if any */ }
+    } catch (e) { /* ignore */ }
   }
 
   if ((synth.getVoices() || []).length) {
     speakGreeting();
   } else {
     synth.onvoiceschanged = speakGreeting;
-    setTimeout(speakGreeting, 500);
+    setTimeout(speakGreeting, 300);
   }
 })();
 </script>
@@ -598,18 +604,19 @@ def try_local_time_date_answer(question: str) -> str | None:
         "todays date", "today date", "what day is today", "aaj kya date hai",
         "aaj kaun sa din hai", "time and date", "date and time",
     }
-    if q in time_triggers or re.fullmatch(r"(what\s+is\s+the\s+|tell\s+me\s+the\s+|current\s+)?(time|date|day)(\s+now|\s+today|\s+in\s+india)?", q):
+    if q in time_triggers or re.fullmatch(
+        r"(what\s+is\s+the\s+|tell\s+me\s+the\s+|current\s+)?(time|date|day)(\s+now|\s+today|\s+in\s+india)?",
+        q,
+    ):
         now_ist = get_india_now()
         time_str = now_ist.strftime("%I:%M:%S %p")
         date_str = now_ist.strftime("%A, %d %B %Y")
-        return (
-            f"Right now in India (**IST**), it is **{time_str}** on **{date_str}** 💙."
-        )
+        return f"Right now in India (**IST**), it is **{time_str}** on **{date_str}** 💙."
     return None
 
 
 # --------------------------------------------------------------------------
-# Subject auto-detection & Scientific Calculator
+# Subject auto-detection
 # --------------------------------------------------------------------------
 ENGLISH_CHAPTER_HINTS = {
     "hornbill", "snapshots", "flamingo", "vistas", "beehive", "moments", "first flight",
@@ -666,50 +673,6 @@ def detect_subject(query: str, selected_subject: str) -> str:
     return "General"
 
 
-def eval_scientific_expr(expr: str):
-    cleaned = expr.strip()
-    if not cleaned:
-        return False, "Enter an expression first."
-    converted = re.sub(r"\^", "**", cleaned)
-    safe_env = {
-        "__builtins__": {},
-        "pi": math.pi,
-        "e": math.e,
-        "tau": math.tau,
-        "sin": lambda x: math.sin(math.radians(x)) if st.session_state.get("calc_deg", True) else math.sin(x),
-        "cos": lambda x: math.cos(math.radians(x)) if st.session_state.get("calc_deg", True) else math.cos(x),
-        "tan": lambda x: math.tan(math.radians(x)) if st.session_state.get("calc_deg", True) else math.tan(x),
-        "asin": lambda x: math.degrees(math.asin(x)) if st.session_state.get("calc_deg", True) else math.asin(x),
-        "acos": lambda x: math.degrees(math.acos(x)) if st.session_state.get("calc_deg", True) else math.acos(x),
-        "atan": lambda x: math.degrees(math.atan(x)) if st.session_state.get("calc_deg", True) else math.atan(x),
-        "sinh": math.sinh,
-        "cosh": math.cosh,
-        "tanh": math.tanh,
-        "sqrt": math.sqrt,
-        "cbrt": lambda x: x ** (1.0 / 3.0),
-        "log": math.log10,
-        "log10": math.log10,
-        "ln": math.log,
-        "exp": math.exp,
-        "abs": abs,
-        "fact": lambda x: math.factorial(int(round(x))),
-        "gcd": lambda a, b: math.gcd(int(round(a)), int(round(b))),
-        "lcm": lambda a, b: math.lcm(int(round(a)), int(round(b))),
-        "floor": math.floor,
-        "ceil": math.ceil,
-        "round": round,
-    }
-    try:
-        val = eval(converted, safe_env, {})
-        if isinstance(val, float) and abs(val) < 1e-15:
-            val = 0.0
-        return True, f"{val}"
-    except ZeroDivisionError:
-        return False, "Cannot divide by zero."
-    except Exception as exc:
-        return False, f"Invalid expression ({exc})."
-
-
 # --------------------------------------------------------------------------
 # State
 # --------------------------------------------------------------------------
@@ -731,9 +694,6 @@ def init_state():
         "greet_autoplay": False,
         "plus_open": False,
         "photo_mode": "gallery",
-        "calc_expr": "",
-        "calc_result": "",
-        "calc_deg": True,
     }
     for key, value in defaults.items():
         if key not in ss:
@@ -746,7 +706,7 @@ def unlock_ev(passcode: str):
     ss.unlocked = True
     ss.fail_count = 0
     ss.locked_until = 0.0
-    ss.greeting = random.choice(GREETINGS)
+    ss.greeting = get_time_greeting()
     ss.greet_autoplay = True
     ss.last = None
     ss.chat = []
@@ -770,7 +730,7 @@ def lock_ev():
 # Voice components
 # --------------------------------------------------------------------------
 def auto_wish_widget(text: str, should_speak: bool = False):
-    """Automatically speaks EV's greeting upon unlock without showing any button."""
+    """Attempt to speak EV's greeting automatically upon unlock without any button."""
     if not should_speak:
         return
     safe_text = json.dumps(text).replace("</", "<\\/")
@@ -1263,67 +1223,10 @@ def render_links_tab():
         render_links(st.session_state.last_search, st.session_state.get("last_search_subj", "Auto-detect"))
 
 
-def render_calculator_tab():
-    st.markdown("### 🧮 Normal & Scientific Calculator")
-    st.toggle("Degrees mode for sin / cos / tan / asin / acos / atan", key="calc_deg", value=True)
-    st.caption(
-        "Supports +, -, *, /, ^ (power), sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, "
-        "sqrt, cbrt, log (base 10), ln (natural log), exp, fact(n), gcd(a,b), lcm(a,b), pi, e."
-    )
-
-    pad_cols = st.columns(5)
-    quick_tokens = [
-        ("sin(", "sin("),
-        ("cos(", "cos("),
-        ("tan(", "tan("),
-        ("sqrt(", "sqrt("),
-        ("log(", "log("),
-    ]
-    for idx, (label, tok) in enumerate(quick_tokens):
-        with pad_cols[idx]:
-            if st.button(label, key=f"calc_tok_{idx}", use_container_width=True):
-                st.session_state.calc_expr = (st.session_state.get("calc_expr", "") + tok)
-                st.rerun()
-
-    pad_cols2 = st.columns(5)
-    quick_tokens2 = [
-        ("ln(", "ln("),
-        ("fact(", "fact("),
-        ("^", "^"),
-        ("pi", "pi"),
-        ("e", "e"),
-    ]
-    for idx, (label, tok) in enumerate(quick_tokens2):
-        with pad_cols2[idx]:
-            if st.button(label, key=f"calc_tok2_{idx}", use_container_width=True):
-                st.session_state.calc_expr = (st.session_state.get("calc_expr", "") + tok)
-                st.rerun()
-
-    expr_val = st.text_input("Expression", key="calc_expr", placeholder="e.g. sin(30) + sqrt(144) * log(100)")
-    c1, c2 = st.columns([2, 1])
-    with c1:
-        if st.button("Calculate", key="calc_run_btn", use_container_width=True):
-            ok, res = eval_scientific_expr(expr_val)
-            st.session_state.calc_result = res if ok else f"Error: {res}"
-            add_history("Solve", f"Calc: {expr_val} = {st.session_state.calc_result}")
-    with c2:
-        if st.button("Clear Calc", key="calc_clr_btn", use_container_width=True):
-            st.session_state.calc_expr = ""
-            st.session_state.calc_result = ""
-            st.rerun()
-
-    if st.session_state.calc_result:
-        st.markdown(
-            f'<div class="glass"><div class="who">Result</div>'
-            f'<div class="line">{html.escape(st.session_state.calc_result)}</div></div>',
-            unsafe_allow_html=True,
-        )
-
-
 def render_main():
     st.markdown(f"# {APP_TITLE}")
 
-    greeting = st.session_state.greeting or GREETINGS[0]
+    greeting = st.session_state.greeting or get_time_greeting()
     st.markdown(
         f'<div class="glass"><div class="who">EV 🧬</div>'
         f'<div class="line">{html.escape(greeting)}</div></div>',
@@ -1331,17 +1234,14 @@ def render_main():
     )
     auto_wish_widget(greeting, should_speak=st.session_state.pop("greet_autoplay", False))
 
-    tab_solve, tab_links, tab_calc = st.tabs([
+    tab_solve, tab_links = st.tabs([
         "🧠 Solve & Learn",
         "🔎 Web & YouTube Links",
-        "🧮 Calculator",
     ])
     with tab_solve:
         render_solver_tab()
     with tab_links:
         render_links_tab()
-    with tab_calc:
-        render_calculator_tab()
 
 
 # --------------------------------------------------------------------------
