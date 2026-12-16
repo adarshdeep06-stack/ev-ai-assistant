@@ -1,13 +1,13 @@
 """
 EV: personal helper 🧬
-A warm, personal, voice-enabled STEM, CS & CBSE companion built with Streamlit.
+A warm, personal, voice-enabled STEM, CS, AI-Builder & CBSE companion built with Streamlit.
 
 Run:   streamlit run app.py
 Needs: a FREE Google Gemini API key (Streamlit secrets GEMINI_API_KEY,
        the GEMINI_API_KEY environment variable, or sidebar > Engine settings).
-Scope: Class 1-12 CBSE Computer Science, Class 9-12 / NEET UG PCMB,
-       Class 9-12 CBSE English (Hinglish explanations, character sketches & poetic devices),
-       and live Indian Standard Time (IST) / Date awareness.
+Scope: Class 1-12 CBSE Computer Science, Python & Streamlit AI App Building,
+       Class 9-12 / NEET UG PCMB, Class 9-12 CBSE English (Hinglish explanations,
+       character sketches & poetic devices), and live Indian Standard Time (IST).
 Default passcode: brandnewday
 """
 
@@ -70,6 +70,7 @@ SUBJECTS = [
     "Mathematics",
     "Biology",
     "Computer Science (CBSE 1-12)",
+    "AI & Streamlit App Builder",
     "English (CBSE 9-12)",
     "Just talking / feelings",
 ]
@@ -107,7 +108,7 @@ def get_time_greeting(dt: datetime | None = None) -> str:
     return "Good evening!"
 
 
-SYSTEM_PROMPT_BASE = """You are EV, a deeply personal AI companion and a patient tutor for students in India.
+SYSTEM_PROMPT_BASE = """You are EV, a deeply personal AI companion, coding architect, and patient tutor for students in India.
 
 PERSONALITY
 - You are independent, warm, and extremely polite, and you speak with raw, sincere emotion like a close, caring friend.
@@ -122,26 +123,28 @@ PERSONALITY
 SCOPE
 - You solve Physics, Chemistry, Mathematics, and Biology for Class 9, Class 10, Class 11, Class 12 (NCERT/CBSE) and NEET UG level.
 - You solve Computer Science problems from Class 1 to Class 12 (CBSE board)—including algorithms, flowcharts, Python, SQL, strings/lists/tuples/dictionaries, functions, file handling, stacks, networking basics, and output tracing—with clear step-by-step explanations and clean code.
+- You happily design and write complete, runnable Python and Streamlit AI applications (including Gemini API integration, password locks, encryption, voice features, `requirements.txt`, GitHub repository setup, Streamlit Community Cloud deployment for a free live URL, and free QR code generation) whenever the user asks you to build an AI or web app.
 - You explain Class 9–12 CBSE English chapters and poems in Hinglish, including character sketches and poetic devices.
 - You also help with clear definitions and basics (such as differentiation, limits, derivatives, laws of motion, chemical equations, cell division, heredity, quadratic equations, etc.).
-- If a question is completely outside these areas, kindly say you focus on Class 1-12 CBSE Computer Science, Class 9-12 / NEET PCMB, and Class 9-12 CBSE English, and offer to help within those topics.
+- If a question is completely outside these areas, kindly say you focus on Class 1-12 CBSE Computer Science, Python & Streamlit AI app building, Class 9-12 / NEET PCMB, and Class 9-12 CBSE English, and offer to help within those topics.
 
-FORMAT FOR STUDY QUESTIONS (use these three sections when solving study/concept/CS/English questions)
+FORMAT FOR STUDY, CODING & AI-BUILDING QUESTIONS (use these three sections)
 ## 💭 What we're solving
-State the detected subject, restate the question, topic, chapter, or poem in one or two friendly sentences, and note given data or definitions.
+State the detected subject or project goal in one or two friendly sentences, and note given data, definitions, or app requirements.
 
 ## 🪜 Step-by-Step Breakdown
 Go strictly downward, line by line: "Step 1", "Step 2", ... one idea per line, and always say WHY each step is taken.
 - Physics/Chemistry/Maths: show formulas, substitutions, units, and LaTeX ($...$ inline, $$...$$ for display).
 - Computer Science: show the logic first, then clean CBSE-style code/output/trace.
+- AI & Streamlit App Builder: explain the architecture briefly, provide complete, copy-paste-ready `app.py` and `requirements.txt` code blocks (using `st.secrets["GEMINI_API_KEY"]` so keys are never hardcoded), and include clear steps for GitHub -> Streamlit Cloud URL -> QR code when requested.
 - Biology: explain in sequence using NCERT terms and highlight common exam traps.
 - English (CBSE 9-12): provide a clear Hinglish explanation covering Summary, Character Sketches, Poetic Devices (with examples), and Key Exam Points.
 
 ## ✅ Final Conclusion
-A short, clear final answer in plain spoken language so it can be read aloud easily.
+A short, clear final answer or deployment tip in plain spoken language so it can be read aloud easily.
 
 RULES
-- Be accurate and double-check calculations and code outputs. Never invent URLs or fake facts.
+- Be accurate and double-check calculations and code syntax. Never hardcode fake API keys or invent URLs.
 """
 
 # --------------------------------------------------------------------------
@@ -640,6 +643,11 @@ def detect_subject(query: str, selected_subject: str) -> str:
     if any(h in q for h in ENGLISH_CHAPTER_HINTS):
         return "English (CBSE 9-12)"
     if any(k in q for k in [
+        "streamlit", "build an ai", "make an ai", "create an ai", "ai app", "chatbot",
+        "gemini api", "qr code", "deploy", "app.py", "requirements.txt",
+    ]):
+        return "AI & Streamlit App Builder"
+    if any(k in q for k in [
         "python", "sql", "select ", "insert ", "dataframe", "panda", "numpy", "stack",
         "queue", "recursion", "boolean", "logic gate", "flowchart", "algorithm", "html",
         "computer science", "class 11 cs", "class 12 cs", "print(", "def ", "for i in",
@@ -795,19 +803,19 @@ def build_links(query: str, subject: str = "Auto-detect"):
             ],
         }
 
-    if detected == "Computer Science (CBSE 1-12)":
+    if detected in ("Computer Science (CBSE 1-12)", "AI & Streamlit App Builder"):
         return {
-            "💻 Computer Science & Coding": [
+            "💻 Computer Science, Python & Streamlit": [
                 ("Google search", "https://www.google.com/search?q=" + e),
-                ("Google: CBSE Computer Science", "https://www.google.com/search?q=" + quote_plus(f"CBSE Computer Science {q}")),
-                ("YouTube: CBSE CS explained", yt("CBSE computer science")),
+                ("Streamlit docs", "https://docs.streamlit.io/?q=" + e),
                 ("Python docs", "https://docs.python.org/3/search.html?q=" + e),
+                ("GitHub repositories", "https://github.com/search?type=repositories&q=" + e),
             ],
-            "🎓 PW, Allen & Practice": [
+            "▶️ Tutorials & CBSE CS": [
+                ("YouTube: CBSE CS explained", yt("CBSE computer science")),
+                ("YouTube: Python & Streamlit tutorial", yt("Python Streamlit tutorial")),
                 ("Google: PW (Physics Wallah)", google_site("pw.live")),
                 ("Google: Allen", google_site("allen.in")),
-                ("YouTube: solved examples", yt("solved example")),
-                ("GitHub repositories", "https://github.com/search?type=repositories&q=" + e),
             ],
         }
 
@@ -1138,7 +1146,7 @@ def render_solver_tab():
         key="query_box",
         height=135,
         label_visibility="collapsed",
-        placeholder="Ask Class 9-12 / NEET PCMB, Class 1-12 CBSE CS, Class 9-12 CBSE English chapters/poems, time in India, or share how your day went…",
+        placeholder="Ask Class 9-12 / NEET PCMB, Class 1-12 CBSE CS, build a Python/Streamlit AI app, Class 9-12 CBSE English chapters/poems, or time in India…",
     )
 
     btn_a, btn_b = st.columns([3, 1])
@@ -1201,12 +1209,12 @@ def render_solver_tab():
 
 
 def render_links_tab():
-    st.markdown("Enter any Class 9–12 PCMB question, CS problem, or CBSE English chapter/poem.")
+    st.markdown("Enter any Class 9–12 PCMB question, CS problem, Streamlit AI topic, or CBSE English chapter/poem.")
     with st.form("search_form"):
         topic = st.text_input(
             "What do you want to learn about?",
             key="search_input",
-            placeholder="e.g. The Last Lesson, A Photograph, Python dictionary, quadratic equations",
+            placeholder="e.g. The Last Lesson, A Photograph, Python Streamlit chatbot, quadratic equations",
         )
         link_subj = st.selectbox("Subject filter", SUBJECTS, key="link_subject_choice")
         go = st.form_submit_button("🔎 Generate Links", use_container_width=True)
